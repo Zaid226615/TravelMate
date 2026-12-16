@@ -1,5 +1,6 @@
 
 import 'package:material_ui/material_ui.dart';
+import '../services/firestore_service.dart';
 
 class DestinationDetailsScreen extends StatelessWidget {
   final String name;
@@ -179,6 +180,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     }
   }
 
+
   void confirmPlan() {
     if (selectedDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -189,32 +191,52 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       return;
     }
 
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Trip Plan Confirmed!'),
-          content: Text(
-            'Destination: ${widget.destinationName}\n'
-                'Date: ${selectedDate!.day}/'
-                '${selectedDate!.month}/'
-                '${selectedDate!.year}\n'
-                'Travellers: $travellers\n'
-                'Notes: ${notesController.text.isEmpty ? 'None' : notesController.text}',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.pop(context);
-              },
-              child: const Text('Done'),
+    FirestoreService().saveTripPlan(
+      destinationName: widget.destinationName,
+      location: widget.location,
+      travelDate: selectedDate!,
+      travellers: travellers,
+      notes: notesController.text.trim(),
+    ).then((_) {
+      if (!mounted) return;
+
+      showDialog(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            title: const Text('Trip Plan Confirmed!'),
+            content: Text(
+              'Your trip plan has been saved successfully!\n\n'
+                  'Destination: ${widget.destinationName}\n'
+                  'Date: ${selectedDate!.day}/'
+                  '${selectedDate!.month}/'
+                  '${selectedDate!.year}\n'
+                  'Travellers: $travellers\n'
+                  'Notes: ${notesController.text.isEmpty ? 'None' : notesController.text}',
             ),
-          ],
-        );
-      },
-    );
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  Navigator.pop(context);
+                },
+                child: const Text('Done'),
+              ),
+            ],
+          );
+        },
+      );
+    }, onError: (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to save trip plan: $error'),
+        ),
+      );
+    });
   }
+
 
   @override
   Widget build(BuildContext context) {

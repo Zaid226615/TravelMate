@@ -5,6 +5,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'views/destination_details_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'views/login_screen.dart';
+import 'views/register_screen.dart';
+import 'views/my_trip_plans_screen.dart';
+
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,13 +18,15 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  await FirebaseAuth.instance.signInAnonymously();
+
 
   runApp(
-    ChangeNotifierProvider(
-      create: (context) => AppViewModel(),
-      child: const TravelMateApp(),
-    ),
+
+      ChangeNotifierProvider(
+        create: (context) => AppViewModel()..loadSavedDestinations(),
+        child: const TravelMateApp(),
+      )
+
   );
 }
 
@@ -28,28 +35,85 @@ class AppViewModel extends ChangeNotifier {
 
   final List<Map<String, String>> savedDestinations = [];
 
+  final FirebaseFirestore _firestore =
+      FirebaseFirestore.instance;
+
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+
   bool isSaved(Map<String, String> destination) {
     return savedDestinations.any(
           (item) => item['name'] == destination['name'],
     );
   }
 
-  void toggleSaved(Map<String, String> destination) {
-    if (isSaved(destination)) {
-      savedDestinations.removeWhere(
-            (item) => item['name'] == destination['name'],
-      );
-    } else {
-      savedDestinations.add(destination);
+  Future<void> loadSavedDestinations() async {
+    final user = _auth.currentUser;
+
+    if (user == null) return;
+
+    final snapshot = await _firestore
+        .collection('savedDestinations')
+        .doc(user.uid)
+        .collection('items')
+        .get();
+
+    savedDestinations.clear();
+
+    for (final document in snapshot.docs) {
+      final data = document.data();
+
+      savedDestinations.add({
+        'name': data['name'] ?? '',
+        'location': data['location'] ?? '',
+        'category': data['category'] ?? '',
+        'imageUrl': data['image'] ?? data['imageUrl'] ?? '',
+        'description': data['description'] ?? '',
+      });
     }
 
     notifyListeners();
+  }
+
+  void toggleSaved(Map<String, String> destination) {
+    if (isSaved(destination)) {
+      removeSaved(destination);
+    } else {
+      savedDestinations.add(destination);
+      saveDestination(destination);
+      notifyListeners();
+    }
+  }
+
+  Future<void> saveDestination(
+      Map<String, String> destination) async {
+    final user = _auth.currentUser;
+
+    if (user == null) return;
+
+    await _firestore
+        .collection('savedDestinations')
+        .doc(user.uid)
+        .collection('items')
+        .doc(destination['name'])
+        .set(destination);
   }
 
   void removeSaved(Map<String, String> destination) {
     savedDestinations.removeWhere(
           (item) => item['name'] == destination['name'],
     );
+
+    final user = _auth.currentUser;
+
+    if (user != null) {
+      _firestore
+          .collection('savedDestinations')
+          .doc(user.uid)
+          .collection('items')
+          .doc(destination['name'])
+          .delete();
+    }
+
     notifyListeners();
   }
 }
@@ -70,7 +134,34 @@ class TravelMateApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF7FAFA),
       ),
-      home: const HomeScreen(),
+      home: const AuthGate(),
+    );
+  }
+}
+
+// AUTHENTICATION GATE
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (snapshot.hasData) {
+          return const HomeScreen();
+        }
+
+        return LoginScreen(
+          onLoginSuccess: () {},
+        );
+      },
     );
   }
 }
@@ -125,12 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: selectedIndex == 2
             ? const SavedDestinationsScreen()
             : selectedIndex == 3
-            ? const Center(
-          child: Text(
-            'Profile Coming Soon!',
-            style: TextStyle(fontSize: 18),
-          ),
-        )
+            ? const ProfileScreen()
             : selectedIndex == 1
             ? buildExploreScreen()
             : buildHomeScreen(),
@@ -512,7 +598,159 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// DESTINATION CARD
+// Profile Screen code
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    final isAnonymous = user?.isAnonymous ?? true;
+
+    return Consumer<AppViewModel>(
+      builder: (context, viewModel, child) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'My Profile',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF00695C),
+                ),
+              ),
+              const SizedBox(height: 25),
+              Center(
+                child: Column(
+                  children: [
+                    const CircleAvatar(
+                      radius: 48,
+                      backgroundColor: Color(0xFFE0F2F1),
+                      child: Icon(Icons.person, size: 55, color: Color(0xFF00897B)),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      user?.displayName ?? 'Traveller',
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      isAnonymous ? 'Guest Member' : (user?.email ?? 'TravelMate Member'),
+                      style: const TextStyle(color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 30),
+              const Text('Account Information', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Card(
+                color: Colors.white,
+                child: ListTile(
+                  leading: const Icon(Icons.verified_user, color: Color(0xFF00897B)),
+                  title: const Text('Account Type'),
+                  subtitle: Text(isAnonymous ? 'Anonymous User' : 'Email Account'),
+                ),
+              ),
+              if (!isAnonymous)
+                Card(
+                  color: Colors.white,
+                  child: ListTile(
+                    leading: const Icon(Icons.email_outlined, color: Color(0xFF00897B)),
+                    title: const Text('Email Address'),
+                    subtitle: Text(user?.email ?? 'Not available'),
+                  ),
+                ),
+              Card(
+                color: Colors.white,
+                child: ListTile(
+                  leading: const Icon(Icons.fingerprint, color: Color(0xFF00897B)),
+                  title: const Text('User ID'),
+                  subtitle: Text(user?.uid ?? 'Not available'),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text('My Travel Activity', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Card(
+                color: Colors.white,
+                child: ListTile(
+                  leading: const Icon(Icons.favorite, color: Colors.red),
+                  title: const Text('Saved Destinations'),
+                  subtitle: Text('${viewModel.savedDestinations.length} destination(s) saved'),
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const MyTripPlansScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.flight_takeoff),
+                  label: const Text('My Trip Plans'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF00897B),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+              const Text('About Application', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Card(
+                color: Colors.white,
+                child: const ListTile(
+                  leading: Icon(Icons.travel_explore, color: Color(0xFF00897B)),
+                  title: Text('TravelMate'),
+                  subtitle: Text('Sri Lanka Travel Guide App\nVersion 1.0.0'),
+                ),
+              ),
+              const SizedBox(height: 20),
+              if (isAnonymous)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen()));
+                    },
+                    icon: const Icon(Icons.person_add_alt_1),
+                    label: const Text('Create Account'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF00897B),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                )
+              else
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      FirebaseAuth.instance.signOut();
+                    },
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Logout'),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class DestinationCard extends StatelessWidget {
   final Map<String, String> destination;
   final VoidCallback onTap;
@@ -800,3 +1038,4 @@ class SavedDestinationsScreen extends StatelessWidget {
     );
   }
 }
+
