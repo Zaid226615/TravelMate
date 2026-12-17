@@ -10,6 +10,7 @@ import 'views/login_screen.dart';
 import 'views/register_screen.dart';
 import 'views/my_trip_plans_screen.dart';
 import 'views/api_test_screen.dart';
+import 'views/map_screen.dart';
 
 
 Future<void> main() async {
@@ -18,8 +19,6 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-
-
 
   runApp(
 
@@ -63,12 +62,17 @@ class AppViewModel extends ChangeNotifier {
     for (final document in snapshot.docs) {
       final data = document.data();
 
+      final imageUrl =
+      (data['image'] ?? data['imageUrl'] ?? '').toString();
+
       savedDestinations.add({
-        'name': data['name'] ?? '',
-        'location': data['location'] ?? '',
-        'category': data['category'] ?? '',
-        'imageUrl': data['image'] ?? data['imageUrl'] ?? '',
-        'description': data['description'] ?? '',
+        'name': (data['name'] ?? document.id).toString(),
+        'location': (data['location'] ?? '').toString(),
+        'category': (data['category'] ?? '').toString(),
+        // Keep the same key used by the destination cards.
+        'image': imageUrl,
+        'imageUrl': imageUrl,
+        'description': (data['description'] ?? '').toString(),
       });
     }
 
@@ -119,7 +123,7 @@ class AppViewModel extends ChangeNotifier {
   }
 }
 
-// MAIN APP CODE
+// Main App Code
 class TravelMateApp extends StatelessWidget {
   const TravelMateApp({super.key});
 
@@ -140,7 +144,7 @@ class TravelMateApp extends StatelessWidget {
   }
 }
 
-// AUTHENTICATION GATE
+// Authentication code
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
@@ -167,7 +171,6 @@ class AuthGate extends StatelessWidget {
   }
 }
 
-// HOME SCREEN
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -215,8 +218,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: SafeArea(
         child: selectedIndex == 2
-            ? const SavedDestinationsScreen()
+            ? const MapScreen()
             : selectedIndex == 3
+            ? const SavedDestinationsScreen()
+            : selectedIndex == 4
             ? const ProfileScreen()
             : selectedIndex == 1
             ? buildExploreScreen()
@@ -242,6 +247,10 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Explore',
           ),
           BottomNavigationBarItem(
+            icon: Icon(Icons.map_outlined),
+            label: 'Map',
+          ),
+          BottomNavigationBarItem(
             icon: Icon(Icons.favorite_border),
             label: 'Saved',
           ),
@@ -254,7 +263,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // HOME CONTENT
+  // Home content code
   Widget buildHomeScreen() {
     final filteredDestinations = destinations.where((destination) {
       final matchesSearch = destination['name']!
@@ -332,7 +341,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             const SizedBox(height: 20),
 
-            // SEARCH
+            // Search
             TextField(
               onChanged: (value) {
                 setState(() {
@@ -500,7 +509,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // EXPLORE SCREEN
   Widget buildExploreScreen() {
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -532,8 +540,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     );
   }
-
-  // OPEN DESTINATION DETAILS
+  // destination details code
   void openDestination(Map<String, String> destination) {
     Navigator.push(
       context,
@@ -549,7 +556,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // CATEGORY WIDGET
   Widget categoryItem(IconData icon, String name) {
     final isSelected = selectedCategory == name;
 
@@ -838,7 +844,7 @@ class DestinationCard extends StatelessWidget {
                   ),
                 ),
 
-                // SAVE BUTTON
+                // Save button code
                 Positioned(
                   top: 10,
                   right: 10,
@@ -917,7 +923,6 @@ class DestinationCard extends StatelessWidget {
   }
 }
 
-// SAVED DESTINATIONS SCREEN
 class SavedDestinationsScreen extends StatelessWidget {
   const SavedDestinationsScreen({super.key});
 
@@ -953,7 +958,6 @@ class SavedDestinationsScreen extends StatelessWidget {
             ],
           ),
         ),
-
         Expanded(
           child: savedList.isEmpty
               ? const Center(
@@ -987,6 +991,24 @@ class SavedDestinationsScreen extends StatelessWidget {
             itemCount: savedList.length,
             itemBuilder: (context, index) {
               final destination = savedList[index];
+              final name = destination['name'] ?? 'Unknown destination';
+              final location = destination['location'] ?? '';
+              final category = destination['category'] ?? '';
+              final imageUrl =
+                  destination['image'] ?? destination['imageUrl'] ?? '';
+              final description = destination['description'] ?? '';
+
+              Widget imagePlaceholder() {
+                return Container(
+                  width: 65,
+                  height: 65,
+                  color: const Color(0xFFE0F2F1),
+                  child: const Icon(
+                    Icons.image_not_supported_outlined,
+                    color: Colors.grey,
+                  ),
+                );
+              }
 
               return Card(
                 color: Colors.white,
@@ -998,28 +1020,25 @@ class SavedDestinationsScreen extends StatelessWidget {
                   contentPadding: const EdgeInsets.all(10),
                   leading: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      destination['image']!,
+                    child: imageUrl.isNotEmpty
+                        ? Image.network(
+                      imageUrl,
                       width: 65,
                       height: 65,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          width: 65,
-                          height: 65,
-                          color: const Color(0xFFE0F2F1),
-                          child: const Icon(Icons.image),
-                        );
+                        return imagePlaceholder();
                       },
-                    ),
+                    )
+                        : imagePlaceholder(),
                   ),
                   title: Text(
-                    destination['name']!,
+                    name,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  subtitle: Text(destination['location']!),
+                  subtitle: Text(location),
                   trailing: IconButton(
                     icon: const Icon(
                       Icons.favorite,
@@ -1032,9 +1051,7 @@ class SavedDestinationsScreen extends StatelessWidget {
 
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text(
-                            '${destination['name']} removed from Saved',
-                          ),
+                          content: Text('$name removed from Saved'),
                           duration: const Duration(seconds: 1),
                         ),
                       );
@@ -1044,14 +1061,13 @@ class SavedDestinationsScreen extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) =>
-                            DestinationDetailsScreen(
-                              name: destination['name']!,
-                              location: destination['location']!,
-                              category: destination['category']!,
-                              imageUrl: destination['image']!,
-                              description: destination['description']!,
-                            ),
+                        builder: (context) => DestinationDetailsScreen(
+                          name: name,
+                          location: location,
+                          category: category,
+                          imageUrl: imageUrl,
+                          description: description,
+                        ),
                       ),
                     );
                   },
@@ -1064,4 +1080,3 @@ class SavedDestinationsScreen extends StatelessWidget {
     );
   }
 }
-

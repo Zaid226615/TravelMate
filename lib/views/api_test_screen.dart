@@ -10,30 +10,33 @@ class ApiTestScreen extends StatefulWidget {
 }
 
 class _ApiTestScreenState extends State<ApiTestScreen> {
-
   final ApiService _apiService = ApiService();
 
   bool isLoading = false;
-  String message = 'Press the button to load API data.';
+  String message = 'Press a button to test the API.';
+  int? statusCode;
   Map<String, dynamic>? travelData;
 
-  void loadApiData() {
+  void loadApiData({int? testStatusCode}) {
     setState(() {
       isLoading = true;
       message = 'Loading data...';
+      statusCode = null;
+      travelData = null;
     });
 
-    _apiService.getTravelData().then((result) {
+    _apiService.getTravelData(
+      testStatusCode: testStatusCode,
+    ).then((result) {
       if (!mounted) return;
 
       setState(() {
         isLoading = false;
         message = result['message'];
+        statusCode = result['statusCode'];
 
         if (result['success'] == true) {
           travelData = result['data'];
-        } else {
-          travelData = null;
         }
       });
     }, onError: (error) {
@@ -56,13 +59,12 @@ class _ApiTestScreenState extends State<ApiTestScreen> {
         foregroundColor: Colors.white,
       ),
 
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
 
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-
             const Icon(
               Icons.travel_explore,
               size: 70,
@@ -83,11 +85,43 @@ class _ApiTestScreenState extends State<ApiTestScreen> {
             const SizedBox(height: 20),
 
             ElevatedButton.icon(
-              onPressed: isLoading ? null : loadApiData,
+              onPressed: isLoading
+                  ? null
+                  : () => loadApiData(),
               icon: const Icon(Icons.cloud_download),
-              label: const Text('Load API Data'),
+              label: const Text('Load API Data (200)'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF00897B),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.all(15),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            ElevatedButton.icon(
+              onPressed: isLoading
+                  ? null
+                  : () => loadApiData(testStatusCode: 400),
+              icon: const Icon(Icons.error_outline),
+              label: const Text('Test HTTP 400'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orange,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.all(15),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            ElevatedButton.icon(
+              onPressed: isLoading
+                  ? null
+                  : () => loadApiData(testStatusCode: 500),
+              icon: const Icon(Icons.warning_amber),
+              label: const Text('Test HTTP 500'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.all(15),
               ),
@@ -99,6 +133,39 @@ class _ApiTestScreenState extends State<ApiTestScreen> {
               const Center(
                 child: CircularProgressIndicator(),
               ),
+
+            if (statusCode != null)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'HTTP Response Status',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 17,
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      Text(
+                        'Status Code: $statusCode',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: statusCode == 200
+                              ? const Color(0xFF00897B)
+                              : Colors.red,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+            const SizedBox(height: 10),
 
             Text(
               message,
@@ -112,11 +179,9 @@ class _ApiTestScreenState extends State<ApiTestScreen> {
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-
                       Text(
                         'Post ID: ${travelData!['id']}',
                         style: const TextStyle(

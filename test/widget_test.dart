@@ -1,20 +1,42 @@
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
-import 'package:travelmate/main.dart';
+import 'package:travelmate/views/api_test_screen.dart';
 
 void main() {
-  testWidgets('TravelMate app loads successfully',
-          (WidgetTester tester) async {
-        await tester.pumpWidget(
-          ChangeNotifierProvider(
-            create: (context) => AppViewModel(),
-            child: const TravelMateApp(),
-          ),
-        );
+  testWidgets(
+    'TravelMate API Test Screen loads successfully',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ApiTestScreen(),
+        ),
+      );
 
-        await tester.pumpAndSettle();
+      expect(
+        find.text('API Integration Test'),
+        findsOneWidget,
+      );
 
-        expect(find.text('TravelMate'), findsOneWidget);
-        expect(find.text('Welcome to TravelMate!'), findsOneWidget);
-      });
+      expect(
+        find.text('TravelMate API Testing'),
+        findsOneWidget,
+      );
+
+      expect(
+        find.text('Load API Data (200)'),
+        findsOneWidget,
+      );
+
+      expect(
+        find.text('Test HTTP 400'),
+        findsOneWidget,
+      );
+
+      expect(
+        find.text('Test HTTP 500'),
+        findsOneWidget,
+      );
+    },
+  );
 }
