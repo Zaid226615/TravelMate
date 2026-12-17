@@ -41,7 +41,7 @@ class _MyTripPlansScreenState extends State<MyTripPlansScreen> {
     return 'Date unavailable';
   }
 
-  // EDIT TRIP PLAN
+  // Edit Trip
   void _editTripPlan(Map<String, dynamic> trip) {
     final nameController = TextEditingController(
       text: trip['destinationName'] ?? '',
@@ -174,7 +174,8 @@ class _MyTripPlansScreenState extends State<MyTripPlansScreen> {
                       travellers: travellers,
                       notes: notesController.text.trim(),
                     ).then((_) {
-                      if (!mounted) return;
+
+                      if (!mounted || !dialogContext.mounted) return;
 
                       Navigator.pop(dialogContext);
 

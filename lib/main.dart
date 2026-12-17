@@ -9,6 +9,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'views/login_screen.dart';
 import 'views/register_screen.dart';
 import 'views/my_trip_plans_screen.dart';
+import 'views/api_test_screen.dart';
 
 
 Future<void> main() async {
@@ -703,6 +704,31 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 15),
+
+              // Api test button
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ApiTestScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.cloud_download),
+                  label: const Text('API Integration Test'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF00897B),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 20),
 
               const SizedBox(height: 20),
               const Text('About Application', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
